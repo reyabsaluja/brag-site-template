@@ -23,6 +23,18 @@ the layout builds itself.
      example squares with real work.
 3. Refresh. That's it.
 
+## Let an agent fill it in for you
+
+You don't have to file every square by hand. There's a **↻ Refresh** button in
+the top-right of the page: it hands you a ready-to-paste prompt for an agent
+(e.g. Claude Code with the tool-gateway MCP). The agent reads your footprint
+across Slack, Google Docs, Meet, GitHub, and your wiki, then rewrites the squares
+in `index.html`. You review the diff and commit.
+
+The page can't do this itself — a browser has no access to your accounts. The
+agent does the harvesting; you're the fact-checker. Full instructions and the
+prompt are in [`HARVEST.md`](HARVEST.md).
+
 ## The data model
 
 Each square is one object. Fill the arrays in the `<script>` with your own:
