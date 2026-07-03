@@ -1,0 +1,555 @@
+<!doctype html>
+<html lang="en">
+<!--
+  THE REPOSITORY — a "brag site" template.
+
+  Instead of a brag doc (a flat list where a two-week project reads the same
+  size as a one-line comment), show the SHAPE of your work: every square is
+  one real contribution, colored by which project it belongs to, and it links
+  straight to the actual PR / doc / thread instead of describing it.
+
+  To make it yours, edit three things — all marked EDIT below:
+    1. the identity block (name, role, links)
+    2. the color groups in the CSS (rename/recolor to your projects)
+    3. the data arrays in the <script> near the bottom (your contributions)
+  Everything else — the layout, hover cards, ripple, video modal — just works.
+-->
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<!-- EDIT: page title -->
+<title>Your Name · The Repository</title>
+<link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin>
+<style>
+  /* ---- Geist Sans ---- */
+  @font-face{font-family:"Geist";font-style:normal;font-weight:400;font-display:swap;src:url(https://cdn.jsdelivr.net/fontsource/fonts/geist-sans@latest/latin-400-normal.woff2) format("woff2");}
+  @font-face{font-family:"Geist";font-style:normal;font-weight:500;font-display:swap;src:url(https://cdn.jsdelivr.net/fontsource/fonts/geist-sans@latest/latin-500-normal.woff2) format("woff2");}
+  @font-face{font-family:"Geist";font-style:normal;font-weight:600;font-display:swap;src:url(https://cdn.jsdelivr.net/fontsource/fonts/geist-sans@latest/latin-600-normal.woff2) format("woff2");}
+  @font-face{font-family:"Geist";font-style:normal;font-weight:700;font-display:swap;src:url(https://cdn.jsdelivr.net/fontsource/fonts/geist-sans@latest/latin-700-normal.woff2) format("woff2");}
+  /* ---- Geist Mono ---- */
+  @font-face{font-family:"Geist Mono";font-style:normal;font-weight:400;font-display:swap;src:url(https://cdn.jsdelivr.net/fontsource/fonts/geist-mono@latest/latin-400-normal.woff2) format("woff2");}
+  @font-face{font-family:"Geist Mono";font-style:normal;font-weight:500;font-display:swap;src:url(https://cdn.jsdelivr.net/fontsource/fonts/geist-mono@latest/latin-500-normal.woff2) format("woff2");}
+
+  :root{
+    --bg:#fdfdfc;
+    --frame:#ececec;
+    --ink:#161618;          /* titles, near-black */
+    --ink-2:#2c2c30;        /* body, dark charcoal */
+    --muted:#74747c;        /* dates, descriptions */
+    --faint:#a6a6ad;        /* captions, arrows */
+    --line:#ededed;
+    --link-line:#9b9ba1;    /* visible underline, close to reference */
+    --accent:#41705c;       /* one calm sage accent */
+    /* calm sage scale — deepened so every level reads clearly against the bg */
+    --c0:#e9ece9;        /* empty / future — quiet, but now reads as a tile */
+    --c1:#c6e1d1;        /* level 1 — clearly green, well above the empty baseline */
+    --c2:#98c6af;        /* level 2 — mid sage */
+    --c3:#68a488;        /* level 3 — deep sage, approaching the accent */
+    --maxw:730px;
+    --col:600px;
+    --sq:30px;            /* contribution square size */
+    --sq-gap:6px;
+    --sans:"Geist",-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;
+    --mono:"Geist Mono",ui-monospace,SFMono-Regular,"SF Mono",Menlo,Consolas,monospace;
+  }
+  *{box-sizing:border-box;}
+  html{-webkit-text-size-adjust:100%;height:100%;overflow:hidden;}
+  body{
+    margin:0;height:100%;overflow:hidden;overscroll-behavior:none;background:var(--bg);color:var(--ink-2);
+    font-family:var(--sans);font-size:17px;line-height:1.62;letter-spacing:-.006em;
+    -webkit-font-smoothing:antialiased;text-rendering:optimizeLegibility;
+  }
+  ::selection{background:#dcebe2 ;background:rgba(65,112,92,.16);}
+
+  /* framed column like the reference — now hugs just the intro, the dome rises below it */
+  .frame{max-width:var(--maxw);margin:0 auto;border-left:1px solid var(--frame);border-right:1px solid var(--frame);}
+  .col{max-width:none;padding:0 60px;}
+  .col-top{padding-top:96px;padding-bottom:24px;}
+  @media (max-width:760px){
+    .col{padding:0 24px;}
+    .col-top{padding-top:60px;padding-bottom:18px;}
+  }
+
+  a{color:var(--ink);text-decoration:underline;text-decoration-color:var(--link-line);text-underline-offset:2.5px;text-decoration-thickness:1px;transition:color .15s ease,text-decoration-color .15s ease;}
+  a:hover{text-decoration-color:var(--accent);color:var(--accent);}
+  .arrow{font-size:.74em;color:var(--faint);text-decoration:none;display:inline-block;margin-left:1px;transform:translateY(-2px);}
+  a:hover .arrow{color:var(--accent);}
+
+  /* header */
+  h1{font-size:26.5px;font-weight:600;letter-spacing:-.018em;color:var(--ink);margin:0 0 5px;line-height:1.16;}
+  .role{margin:0 0 15px;font-size:14px;font-weight:500;color:var(--muted);letter-spacing:-.004em;}
+  /* small rectangular link chips under the name */
+  .links{display:flex;gap:8px;flex-wrap:wrap;margin:0 0 24px;}
+  .chip{
+    display:inline-flex;align-items:center;gap:5px;
+    padding:5px 11px;font-size:12.5px;font-weight:500;line-height:1;
+    color:var(--ink-2);background:#fff;
+    border:1px solid var(--frame);border-radius:7px;
+    text-decoration:none;letter-spacing:-.002em;
+    transition:border-color .15s ease,color .15s ease,box-shadow .15s ease;
+  }
+  .chip:hover{color:var(--accent);border-color:var(--accent);box-shadow:0 1px 3px rgba(0,0,0,.05);}
+  .chip .arrow{margin-left:0;transform:translateY(-1px);}
+  .intro p{margin:0 0 15px;color:var(--ink-2);font-size:14px;line-height:1.6;}
+  .intro p:last-child{margin-bottom:0;}
+
+  /* quiet page mark — lives in the top-corner whitespace, clear of the dome below */
+  .pagemark{
+    position:fixed;top:20px;right:26px;z-index:6;pointer-events:none;
+    font-family:var(--mono);font-size:10.5px;letter-spacing:.05em;color:var(--faint);
+  }
+  @media (max-width:760px){.pagemark{top:14px;right:16px;font-size:9.5px;}}
+
+  /* contribution dome — a full-bleed half-disk; squares are absolutely placed inside it */
+  #dome{position:fixed;inset:0;z-index:5;pointer-events:none;}
+  .sq{
+    width:var(--sq);height:var(--sq);border-radius:0;
+    background:var(--c0);border:1px solid rgba(0,0,0,.08);
+    cursor:default;padding:0;display:block;position:absolute;pointer-events:auto;
+    opacity:0;transform:scale(.85);
+    transition:transform .26s cubic-bezier(.34,1.56,.64,1),opacity .45s ease,box-shadow .24s ease,border-color .2s ease,filter .3s ease;
+  }
+  .sq.in{opacity:1;transform:none;}
+
+  /* ====================== EDIT: your color groups ======================
+     hue = which body of work · lightness (l1→l3) = how much it mattered.
+     Each `proj:` value on a square below maps to one of these class names.
+     Rename them to your own projects and recolor freely. Keep `misc` for
+     one-off work, and `flagship` for the single headline square. */
+  /* project A — sage green */
+  .sq.projectA.l1{background:#c6e1d1;} .sq.projectA.l2{background:#98c6af;} .sq.projectA.l3{background:#68a488;}
+  /* project B — muted blue */
+  .sq.projectB.l1{background:#cdd8ee;} .sq.projectB.l2{background:#9fb2dd;} .sq.projectB.l3{background:#6d87c4;}
+  /* project C — teal */
+  .sq.projectC.l1{background:#a7d7dd;} .sq.projectC.l2{background:#5cb3bd;} .sq.projectC.l3{background:#2f9aa8;}
+  /* everything else — warm neutral, recedes so the projects read */
+  .sq.misc.l1{background:#dcd0ba;} .sq.misc.l2{background:#c4b191;} .sq.misc.l3{background:#ab9670;}
+  .sq.flagship{background:#5873b4;}   /* the one headline square — deepest color */
+  /* ===================================================================== */
+  .sq:not(.empty){cursor:pointer;}
+
+  /* ambient "breathing" — a slow brightness wave drifts diagonally across the grid */
+  @keyframes livepulse{0%,100%{filter:brightness(1);}50%{filter:brightness(1.06);}}
+  .sq.live{animation:livepulse 5.5s ease-in-out infinite;}
+
+  /* hover: spring up off the grid with a soft shadow, and hold the wave steady */
+  .sq:hover,.sq:focus-visible{
+    transform:scale(1.4) translateY(-4px);
+    border-color:rgba(0,0,0,.18);
+    box-shadow:0 9px 20px rgba(0,0,0,.14);
+    z-index:2;outline:none;animation:none;filter:brightness(1.04);
+  }
+  .sq:not(.empty):hover{box-shadow:0 9px 20px rgba(0,0,0,.14),0 0 0 2px rgba(65,112,92,.22);}
+  /* per-group hover rings — keep these in sync with the color groups above */
+  .sq.projectA:hover{box-shadow:0 9px 20px rgba(0,0,0,.14),0 0 0 2px rgba(104,164,136,.45);}
+  .sq.projectB:hover{box-shadow:0 9px 20px rgba(0,0,0,.14),0 0 0 2px rgba(109,135,196,.45);}
+  .sq.projectC:hover{box-shadow:0 9px 20px rgba(0,0,0,.14),0 0 0 2px rgba(47,154,168,.45);}
+  .sq.misc:hover{box-shadow:0 9px 20px rgba(0,0,0,.14),0 0 0 2px rgba(171,150,112,.45);}
+  .sq.flagship:hover{box-shadow:0 9px 20px rgba(0,0,0,.14),0 0 0 2px rgba(88,115,180,.5);}
+  .sq:not(.empty):focus-visible{box-shadow:0 0 0 2px var(--bg),0 0 0 3px var(--accent);}
+
+  /* video square — a small play glyph marks a playable tile */
+  .sq.vid::after{
+    content:"";position:absolute;top:50%;left:50%;width:0;height:0;
+    border-style:solid;border-width:4.5px 0 4.5px 7.5px;
+    border-color:transparent transparent transparent #fff;
+    transform:translate(-38%,-50%);
+    filter:drop-shadow(0 1px 1.5px rgba(0,0,0,.4));pointer-events:none;
+  }
+
+  /* tooltip */
+  #tip{
+    position:fixed;z-index:40;pointer-events:none;max-width:300px;
+    background:var(--bg);border:1px solid #e6e6e6;border-radius:11px;
+    padding:13px 15px;box-shadow:0 10px 30px rgba(0,0,0,.10);
+    opacity:0;transform:translateY(6px) scale(.98);transition:opacity .15s ease,transform .15s ease;
+  }
+  #tip.show{opacity:1;transform:none;}
+  #tip .tt{font-size:15px;font-weight:600;color:var(--ink);line-height:1.3;letter-spacing:-.012em;}
+  #tip .ts{font-family:var(--mono);font-size:11px;color:var(--muted);margin-top:4px;}
+  #tip .td{font-size:13px;color:var(--ink-2);line-height:1.5;margin-top:8px;}
+  #tip .tl{font-family:var(--mono);font-size:10.5px;letter-spacing:.06em;text-transform:uppercase;color:var(--accent);margin-top:10px;}
+  #tip .tv{display:none;width:100%;margin-top:10px;border-radius:8px;background:#000;aspect-ratio:1280/672;object-fit:contain;box-shadow:0 1px 4px rgba(0,0,0,.12);}
+  #tip.vid{max-width:440px;}   /* give the embedded demo room when the hover holds a video */
+
+  /* fullscreen video modal — opens when a video square is clicked */
+  .vmodal{position:fixed;inset:0;z-index:60;display:none;align-items:center;justify-content:center;
+    background:rgba(20,20,22,.74);backdrop-filter:blur(3px);-webkit-backdrop-filter:blur(3px);padding:6vh 5vw;}
+  .vmodal.show{display:flex;}
+  .vmodal-inner{max-width:min(1080px,92vw);width:100%;}
+  .vmodal-vid{width:100%;max-height:84vh;aspect-ratio:1280/672;object-fit:contain;border-radius:12px;background:#000;display:block;box-shadow:0 24px 60px rgba(0,0,0,.45);}
+  .vmodal-cap{margin-top:11px;text-align:center;font-family:var(--mono);font-size:11px;letter-spacing:.05em;color:#e9ece9;}
+  .vmodal-x{position:fixed;top:20px;right:24px;width:38px;height:38px;border-radius:50%;border:none;cursor:pointer;
+    background:rgba(255,255,255,.14);color:#fff;font-size:21px;line-height:1;display:flex;align-items:center;justify-content:center;transition:background .15s ease;}
+  .vmodal-x:hover{background:rgba(255,255,255,.26);}
+
+  @media (prefers-reduced-motion:reduce){
+    *{transition:none !important;}
+    .sq{opacity:1;transform:none;animation:none !important;}
+  }
+</style>
+</head>
+<body>
+<div class="frame">
+  <div class="col col-top">
+
+    <!-- EDIT: identity -->
+    <h1>Your Name</h1>
+    <p class="role">Your Role &middot; Your Team</p>
+
+    <div class="links">
+      <!-- EDIT: your links (add/remove chips freely) -->
+      <a class="chip" href="#" target="_blank" rel="noopener">Vault<span class="arrow">&#8599;</span></a>
+      <a class="chip" href="#" target="_blank" rel="noopener">GitHub<span class="arrow">&#8599;</span></a>
+    </div>
+
+    <div class="intro">
+      <!-- EDIT: intro copy -->
+      <p>This is my repository: a single place where my work lives. Every square is one real thing I did &mdash; hover to read it, click to open the actual PR, doc, or thread.</p>
+      <p style="color:var(--faint)">Color is the body of work; the deeper the square, the more it mattered. Replace the arrays in the script below with your own contributions.</p>
+    </div>
+  </div>
+</div>
+
+<!-- contribution dome: a half-disk of squares rising from the page's bottom corners -->
+<div id="dome"></div>
+
+<!-- EDIT: page mark -->
+<div class="pagemark">&copy; 2026 Your Name &middot; a brag site</div>
+
+<div id="tip" role="tooltip" aria-hidden="true"><div class="tt"></div><div class="ts"></div><div class="td"></div><video class="tv" muted loop playsinline preload="none"></video><div class="tl"></div></div>
+
+<!-- fullscreen player for any video square -->
+<div id="vmodal" class="vmodal" aria-hidden="true">
+  <div class="vmodal-inner">
+    <video id="vmodal-vid" class="vmodal-vid" controls playsinline preload="none"></video>
+    <div class="vmodal-cap"></div>
+  </div>
+  <button type="button" class="vmodal-x" aria-label="Close video">&times;</button>
+</div>
+
+<script>
+/* ============================================================
+   EDIT: your contributions.
+
+   Each square is ONE contribution — an object with these fields:
+     id    – unique string (any value; used internally)
+     t     – title, shown bold on hover
+     m     – meta line, e.g. "my-repo · Jun 12" or "#team-chan · review"
+     proj  – color group: "projectA" | "projectB" | "projectC" | "misc"
+             (defined + recolorable in the CSS above)
+     heat  – 1, 2, or 3 → how much it mattered (sets the color depth)
+     desc  – a sentence or two, shown on hover (optional)
+     url   – where a click opens: a PR, doc, thread… (optional)
+     video – path to an .mp4 → makes the square playable in a modal (optional)
+
+   The arrays are just categories to keep things organized — rename, add,
+   or delete them; only the SQUARES list at the bottom decides what renders.
+   FLAGSHIP is the single headline square (deepest color, ignores heat).
+   The examples below are placeholders — swap them for real work and keep
+   it honest: every square should open something real.
+   ============================================================ */
+
+const SHIPPED = [   /* code you shipped */
+  {id:"ship1", proj:"projectA", heat:3, t:"Shipped a feature end to end", m:"my-repo · Jan 12",
+   url:"#", desc:"Replace me with something real you built and merged. heat:3 makes it read as a big one."},
+  {id:"ship2", proj:"projectB", heat:3, t:"Led a migration", m:"my-repo · Feb 3",
+   url:"#", desc:"A second body of work in a different color. Same idea — link the actual PR."},
+  {id:"ship3", proj:"projectA", heat:2, t:"A smaller shipped change", m:"my-repo · Feb 20",
+   url:"#", desc:"heat:2 sits a shade lighter than the headline work above."}
+];
+
+const BUILT = [   /* tooling / infra / platform work */
+  {id:"built1", proj:"projectA", heat:3, t:"Built a tool the team uses", m:"my-repo · Mar 1",
+   url:"#", desc:"Tooling or infra — anything reusable you stood up."},
+  {id:"built2", proj:"projectB", heat:2, t:"Wired something into CI", m:"my-repo · Mar 14",
+   url:"#", desc:"Pipelines, checks, dashboards — the plumbing counts."}
+];
+
+const DOCS = [   /* design docs, proposals, writing */
+  {id:"doc1", proj:"projectA", heat:2, t:"Wrote the design doc", m:"doc · Mar 20",
+   url:"#", desc:"The thinking behind the work. Link the doc."},
+  {id:"doc2", proj:"projectC", heat:1, t:"A short proposal", m:"doc · Apr 2",
+   url:"#", desc:"Even quick writeups belong here — heat:1 keeps them light."}
+];
+
+/* the single headline square — your biggest thing this term */
+const FLAGSHIP = {id:"flagship", flagship:true, t:"Your headline project", m:"the big one",
+  url:"#", desc:"The one thing you'd lead with. Deepest color, always drawn near the apex."};
+
+const DISCUSSIONS = [   /* threads / decisions you drove */
+  {id:"disc1", proj:"projectA", heat:1, t:"Drove a technical decision", m:"#a-channel · Apr 10",
+   url:"#", desc:"A thread where you set direction, unblocked someone, or made a call."},
+  {id:"disc2", proj:"projectB", heat:1, t:"Debugged something in the open", m:"#a-channel · Apr 12",
+   url:"#", desc:"Public debugging and help-you-gave are real contributions too."},
+  {id:"disc3", proj:"misc", heat:2, t:"Proposed an idea to the team", m:"#a-channel · Apr 18",
+   url:"#", desc:"misc = one-off work that doesn't belong to a main project."}
+];
+
+const MEETINGS = [   /* 1:1s, pairings, syncs worth remembering */
+  {id:"mtg1", proj:"misc", heat:1, t:"1:1 with your manager", m:"note · Apr 22",
+   url:"#", desc:"Link the notes doc. Pairings and syncs show the conversations behind the code."},
+  {id:"mtg2", proj:"projectB", heat:1, t:"Paired on a tricky fix", m:"note · Apr 25",
+   url:"#", desc:"Who you paired with, and on what."},
+  {id:"mtg3", proj:"projectC", heat:1, t:"Design review", m:"note · May 1",
+   url:"#", desc:"A review or sync that shaped the work."}
+];
+
+const EXPERIMENTS = [   /* side projects, spikes, demos */
+  {id:"exp1", proj:"projectC", heat:2, t:"A spike or side experiment", m:"repo · May 5",
+   url:"#", desc:"Prototypes and playground work that led somewhere."},
+  {id:"exp2", proj:"projectC", heat:2, t:"Recorded a demo", m:"video · May 6",
+   video:"assets/demo.mp4",
+   desc:"Add an .mp4 path and the square becomes playable — hover previews it, click opens it full screen. (Drop your file at assets/demo.mp4.)"}
+];
+
+const REVIEWS = [   /* code reviews you gave */
+  {id:"rev1", proj:"projectB", heat:1, t:"Reviewed a teammate's PR", m:"my-repo · review",
+   url:"#", desc:"Reviews you gave — a real part of the job that never shows up in a brag doc."},
+  {id:"rev2", proj:"projectB", heat:1, t:"Reviewed another change", m:"my-repo · review",
+   url:"#", desc:"Link the PR you reviewed."},
+  {id:"rev3", proj:"misc", heat:1, t:"Reviewed something outside your team", m:"other-repo · review",
+   url:"#", desc:"Cross-team reviews show range."}
+];
+
+/* where a square's click goes — an explicit `url`, otherwise nothing.
+   (If most of your work is in one repo, you can add a `pr:` shortcut and
+   build the url here, e.g. `return 'https://github.com/org/repo/pull/'+c.pr;`) */
+function urlFor(c){
+  if (!c) return null;
+  if (c.url && c.url !== '#') return c.url;
+  if (c.pr)  return 'https://github.com/OWNER/REPO/pull/' + c.pr;   /* EDIT: your repo, or delete this line */
+  return null;
+}
+
+/* ---------------- contribution signature ----------------
+   Only this list decides what renders. Add/remove arrays here to match
+   the categories you kept above. Everything is drawn apex-first. */
+const SQUARES = [
+  ...SHIPPED.map(c => ({...c, target:c.id})),
+  ...BUILT.map(c => ({...c, target:c.id})),
+  ...DOCS.map(c => ({...c, target:c.id})),
+  FLAGSHIP,
+  ...DISCUSSIONS.map(c => ({...c, target:c.id})),
+  ...MEETINGS.map(c => ({...c, target:c.id})),
+  ...EXPERIMENTS.map(c => ({...c, target:c.id})),
+  ...REVIEWS.map(c => ({...c, target:c.id}))
+];
+/* contributions crown the dome, filled from the apex downward */
+const REAL = [...SQUARES];
+
+const dome = document.getElementById('dome');
+const tip  = document.getElementById('tip');
+const RR   = 3;                                   /* ripple radius, in cells */
+const REDUCED = matchMedia('(prefers-reduced-motion:reduce)').matches;
+let built = false;
+let layout = null;                                /* {sq, step, startX, baseY} for cursor→cell mapping */
+const cellMap = new Map();                        /* "ci,ri" -> element */
+
+function metrics(){
+  const cs  = getComputedStyle(document.documentElement);
+  const sq  = parseFloat(cs.getPropertyValue('--sq'))     || 30;
+  const gap = parseFloat(cs.getPropertyValue('--sq-gap')) || 6;
+  return {sq, gap, step: sq + gap};
+}
+
+/* the dome's peak sits just below the intro */
+function peakY(){
+  const ct = document.querySelector('.col-top');
+  const b  = ct ? ct.getBoundingClientRect().bottom : 220;
+  return b + 24;
+}
+
+/* hover ripple — hovering a cell nudges its neighbours outward, fading + delaying with distance */
+let rippled = [];
+function clearRipple(){
+  for (const el of rippled){ el.style.transform=''; el.style.transitionDelay=''; el.style.boxShadow=''; el.style.zIndex=''; el.style.transition=''; }
+  rippled = [];
+}
+function rippleFrom(ci, ri){
+  if (REDUCED) return;
+  clearRipple();
+  const a   = RR * 0.8660254;   /* apothem = R·√3/2 → flat vertical (left/right) edges */
+  const lim = RR * 1.7320508;   /* R·√3            → slanted edges meeting at top/bottom points */
+  for (let dc = -RR; dc <= RR; dc++){
+    for (let dr = -RR; dr <= RR; dr++){
+      if (dc === 0 && dr === 0) continue;          /* hovered cell is handled by :hover */
+      /* keep only cells inside a regular hexagon centred on the cursor */
+      const s = dr * 1.7320508;                    /* dr·√3 */
+      if (Math.abs(dc) > a + 1e-6) continue;
+      if (Math.abs(dc + s) > lim + 1e-6) continue;
+      if (Math.abs(-dc + s) > lim + 1e-6) continue;
+      const el = cellMap.get((ci + dc) + ',' + (ri + dr));
+      if (!el) continue;
+      const dist = Math.hypot(dc, dr);             /* smooth radial falloff within the hex */
+      const k = Math.max(0, 1 - dist / (RR + 0.5));
+      el.style.transition = 'transform .12s cubic-bezier(.2,.9,.3,1),box-shadow .12s ease-out';
+      el.style.transitionDelay = Math.round(dist * 9) + 'ms';   /* tight stagger keeps the wave snappy */
+      el.style.transform = `scale(${(1 + 0.22 * k).toFixed(3)}) translateY(${(-5 * k).toFixed(2)}px)`;
+      el.style.boxShadow = `0 ${(5 * k).toFixed(1)}px ${(13 * k).toFixed(1)}px rgba(0,0,0,${(0.14 * k).toFixed(3)})`;
+      el.style.zIndex = '1';
+      rippled.push(el);
+    }
+  }
+}
+dome.addEventListener('mouseleave', clearRipple);
+
+/* lay the squares out to fill the upper half of an ellipse: its flat side spans the
+   page's bottom edge (corner to corner) and its peak rises to just below the intro */
+function buildDome(){
+  const {sq, step} = metrics();
+  const W = innerWidth, H = innerHeight;
+  const cx = W / 2;
+  const baseY = H;                                  /* page bottom */
+  const topY = Math.min(peakY(), H - step * 3);     /* peak just under the intro */
+  const rx = W / 2 + step;                           /* reach a touch past each corner */
+  const ry = baseY - topY;                           /* dome height */
+
+  const cols = Math.ceil(W / step) + 2;
+  const rows = Math.ceil(ry / step) + 1;
+  const startX = (W - ((cols - 1) * step + sq)) / 2;
+  layout = {sq, step, startX, baseY};               /* let the pointer handler find cells by coordinate */
+
+  /* keep every cell whose centre falls inside the upper-half ellipse */
+  const grid = [];
+  for (let ri = 0; ri < rows; ri++){
+    for (let ci = 0; ci < cols; ci++){
+      const x = startX + ci * step;
+      const y = baseY - sq - ri * step;
+      const mx = x + sq / 2, my = y + sq / 2;
+      if (((mx - cx) / rx) ** 2 + ((baseY - my) / ry) ** 2 <= 1){
+        grid.push({ci, ri, x, y});
+      }
+    }
+  }
+
+  /* the real contributions fill the apex first (top row down, then left→right) */
+  const order = [...grid].sort((a, b) => (b.ri - a.ri) || (a.ci - b.ci));
+  const realByKey = new Map();
+  order.forEach((cell, k) => { if (k < REAL.length) realByKey.set(cell.ci + ',' + cell.ri, REAL[k]); });
+
+  clearRipple();
+  cellMap.clear();
+  dome.innerHTML = '';
+  const animate = !built;
+
+  for (const cell of grid){
+    const key = cell.ci + ',' + cell.ri;
+    const c = realByKey.get(key);
+    const b = document.createElement('button');
+    b.type = 'button';
+    b.style.left = cell.x + 'px';
+    b.style.top  = cell.y + 'px';
+
+    if (c){
+      const proj = c.flagship ? 'flagship' : (c.proj || 'misc');
+      const lvl  = c.flagship ? '' : (' l' + (c.heat || 1));
+      b.className = 'sq ' + proj + lvl + (c.video ? ' vid' : '');
+      b.setAttribute('aria-label', c.t);
+      b.addEventListener('mouseenter', e => showTip(e, c));
+      b.addEventListener('mousemove',  e => moveTip(e));
+      b.addEventListener('mouseleave', hideTip);
+      b.addEventListener('focus',      e => showTip(e, c));
+      b.addEventListener('blur',       hideTip);
+      b.addEventListener('click',      () => { if (c.video){ openVideo(c); return; } const u = urlFor(c); if (u) window.open(u, '_blank', 'noopener'); });
+    } else {
+      b.className = 'sq empty';
+      b.tabIndex = -1;
+      b.setAttribute('aria-hidden', 'true');
+    }
+    cellMap.set(key, b);
+    dome.appendChild(b);
+
+    if (!REDUCED){
+      b.style.animationDelay = (-(cell.ci + cell.ri) * 0.16).toFixed(2) + 's';  /* diagonal breathing wave */
+      b.classList.add('live');
+    }
+    if (animate){
+      const d = Math.min(cell.ci * 9, 480);   /* left→right reveal sweep */
+      requestAnimationFrame(() => setTimeout(() => { b.style.transitionDelay = d+'ms'; b.classList.add('in'); }, 20));
+    } else {
+      b.classList.add('in');
+    }
+  }
+  /* once the reveal sweep has played, drop the stagger delay so hover/ripple feel instant */
+  if (animate) setTimeout(() => cellMap.forEach(el => { el.style.transitionDelay = ''; }), 1200);
+  built = true;
+}
+buildDome();
+
+let _rz;
+addEventListener('resize', () => { clearTimeout(_rz); _rz = setTimeout(buildDome, 160); });
+
+/* drive the ripple from the pointer's live position — not per-cell enter — so quick
+   sweeps stay responsive; one update per animation frame, only when the cell changes */
+let _hoverKey = null, _moveQueued = false, _px = 0, _py = 0;
+function trackPointer(){
+  _moveQueued = false;
+  if (!layout) return;
+  const {sq, step, startX, baseY} = layout;
+  const ci = Math.round((_px - startX - sq / 2) / step);
+  const ri = Math.round((baseY - sq / 2 - _py) / step);
+  const key = ci + ',' + ri;
+  if (key === _hoverKey) return;                   /* still on the same cell — nothing to do */
+  _hoverKey = key;
+  if (cellMap.has(key)) rippleFrom(ci, ri); else clearRipple();
+}
+addEventListener('pointermove', e => {
+  _px = e.clientX; _py = e.clientY;
+  if (_moveQueued) return;
+  _moveQueued = true;
+  requestAnimationFrame(trackPointer);
+}, {passive:true});
+
+function showTip(e, c){
+  tip.querySelector('.tt').textContent = c.t;
+  tip.querySelector('.ts').textContent = c.m || '';
+  const td = tip.querySelector('.td');
+  if (c.desc){ td.textContent = c.desc; td.style.display = ''; } else { td.style.display = 'none'; }
+  const tv = tip.querySelector('.tv');
+  if (c.video){
+    if (tv.getAttribute('src') !== c.video) tv.setAttribute('src', c.video);
+    tv.style.display = 'block'; try { tv.currentTime = 0; } catch(_){}
+    const p = tv.play(); if (p && p.catch) p.catch(()=>{});
+  } else { tv.pause(); tv.style.display = 'none'; }
+  tip.classList.toggle('vid', !!c.video);
+  const tl = tip.querySelector('.tl'), u = urlFor(c);
+  if (c.video){ tl.textContent = 'Click to watch ↗'; tl.style.display = ''; }
+  else if (u){ tl.textContent = (c.pr ? 'Click to open PR #' + c.pr : 'Click to open') + ' ↗'; tl.style.display = ''; }
+  else { tl.style.display = 'none'; }
+  place(e.target.getBoundingClientRect());
+  tip.classList.add('show');
+}
+function moveTip(e){ place(e.target.getBoundingClientRect()); }
+function place(r){
+  tip.style.left='0'; tip.style.top='0';
+  const w=tip.offsetWidth, h=tip.offsetHeight;
+  let x=r.left+r.width/2-w/2; x=Math.max(10,Math.min(x,innerWidth-w-10));
+  let y=r.top-h-10; if(y<8) y=r.bottom+10;
+  tip.style.left=x+'px'; tip.style.top=y+'px';
+}
+function hideTip(){ tip.classList.remove('show'); const tv = tip.querySelector('.tv'); if (tv) tv.pause(); }
+
+/* ---------------- fullscreen video modal ---------------- */
+const vmodal = document.getElementById('vmodal');
+const vmVid  = document.getElementById('vmodal-vid');
+const vmCap  = vmodal.querySelector('.vmodal-cap');
+function openVideo(c){
+  hideTip();
+  if (vmVid.getAttribute('src') !== c.video) vmVid.setAttribute('src', c.video);
+  vmCap.textContent = c.t + (c.m ? '  ·  ' + c.m : '');
+  vmodal.classList.add('show');
+  vmodal.setAttribute('aria-hidden', 'false');
+  try { vmVid.currentTime = 0; } catch(_){}
+  const p = vmVid.play(); if (p && p.catch) p.catch(()=>{});
+}
+function closeVideo(){
+  vmodal.classList.remove('show');
+  vmodal.setAttribute('aria-hidden', 'true');
+  vmVid.pause();
+}
+vmodal.addEventListener('click', e => { if (e.target === vmodal || e.target.classList.contains('vmodal-x')) closeVideo(); });
+addEventListener('keydown', e => { if (e.key === 'Escape' && vmodal.classList.contains('show')) closeVideo(); });
+</script>
+</body>
+</html>
