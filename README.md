@@ -26,14 +26,37 @@ the layout builds itself.
 ## Let an agent fill it in for you
 
 You don't have to file every square by hand. There's a **↻ Refresh** button in
-the top-right of the page: it hands you a ready-to-paste prompt for an agent
-(e.g. Claude Code with the tool-gateway MCP). The agent reads your footprint
-across Slack, Google Docs, Meet, GitHub, and your wiki, then rewrites the squares
-in `index.html`. You review the diff and commit.
+the top-right of the page. When the site is deployed on
+[Quick](https://quick.shopify.io), Refresh posts a message to a Slack channel that
+@-mentions **river** and asks it to run the published `update-brag-site` skill:
+river reads your footprint across GitHub, Slack, Google Docs, Meet/Fellow, and your
+wiki, rewrites the squares in `index.html`, and **opens a PR** for you to review.
+You click once; you review and merge the PR.
 
-The page can't do this itself — a browser has no access to your accounts. The
-agent does the harvesting; you're the fact-checker. Full instructions and the
-prompt are in [`HARVEST.md`](HARVEST.md).
+Set where it posts in the `REFRESH` block near the bottom of `index.html` (friendly
+names — the page resolves them to Slack IDs at click-time):
+
+```js
+const REFRESH = {
+  channel: "#brag-site-refresh",        // Slack channel to post into
+  river:   "@river",                     // the agent to @-mention
+  repo:    "your-org/your-brag-site",    // ← YOUR fork; river opens the PR here
+  skill:   "update-brag-site",           // published skill river runs
+};
+```
+
+`repo` is **your fork** — river opens its PR there, not against the template. Set it
+before you deploy, or the button will point river at the wrong repo.
+
+The page can't harvest anything itself — a browser has no access to your accounts.
+On Quick it posts to Slack *as you* via a per-user OAuth popup (no keys live in the
+file); river does the harvesting and you're the fact-checker. Opened as a plain file
+(no Quick), Refresh falls back to handing you the prompt to paste into river — or any
+agent signed into your accounts — yourself.
+
+river must be a skill-aware Slack agent, invited to your channel, that can run
+`skills get update-brag-site` (`skills info update-brag-site` to inspect it first).
+Full details in [`HARVEST.md`](HARVEST.md).
 
 ## The data model
 

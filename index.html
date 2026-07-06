@@ -11,8 +11,13 @@
   To make it yours, edit three things — all marked EDIT below:
     1. the identity block (name, role, links)
     2. the color groups in the CSS (rename/recolor to your projects)
-    3. the data arrays in the <script> near the bottom (your contributions)
+    3. the data arrays in the script block near the bottom (your contributions)
   Everything else — the layout, hover cards, ripple, video modal — just works.
+
+  Reordering just works too: drag any square to move it (the rest slide out of
+  the way and snap into place), or hit "Reorder by impact" to auto-rank them.
+  The order persists locally. Optionally bake a curated ranking into IMPACT_ORDER
+  (marked EDIT in the script) — otherwise it ranks by flagship, then heat.
 -->
 <head>
 <meta charset="utf-8" />
@@ -20,6 +25,9 @@
 <!-- EDIT: page title -->
 <title>Your Name · The Repository</title>
 <link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin>
+<!-- Quick client: lets Refresh post to Slack when this is deployed on Quick.
+     Harmless 404 if the file is opened directly; the button feature-detects it. -->
+<script src="/client/quick.js"></script>
 <style>
   /* ---- Geist Sans ---- */
   @font-face{font-family:"Geist";font-style:normal;font-weight:400;font-display:swap;src:url(https://cdn.jsdelivr.net/fontsource/fonts/geist-sans@latest/latin-400-normal.woff2) format("woff2");}
@@ -93,7 +101,7 @@
   .intro p{margin:0 0 15px;color:var(--ink-2);font-size:14px;line-height:1.6;}
   .intro p:last-child{margin-bottom:0;}
 
-  /* quiet page mark — lives in the top-LEFT whitespace (the refresh button owns the right) */
+  /* quiet page mark — lives in the top-LEFT whitespace (the controls own the right) */
   .pagemark{
     position:fixed;top:20px;left:26px;z-index:6;pointer-events:none;
     font-family:var(--mono);font-size:10.5px;letter-spacing:.05em;color:var(--faint);
@@ -106,10 +114,18 @@
     width:var(--sq);height:var(--sq);border-radius:0;
     background:var(--c0);border:1px solid rgba(0,0,0,.08);
     cursor:default;padding:0;display:block;position:absolute;pointer-events:auto;
+    touch-action:none;user-select:none;-webkit-user-select:none;
     opacity:0;transform:scale(.85);
     transition:transform .26s cubic-bezier(.34,1.56,.64,1),opacity .45s ease,box-shadow .24s ease,border-color .2s ease,filter .3s ease;
   }
   .sq.in{opacity:1;transform:none;}
+  /* the square being dragged — lifted, shadowed, and pinned above the rest; no transition so it tracks the cursor 1:1 */
+  .sq.dragging{
+    transition:none !important;
+    transform:translateY(-4px) !important;
+    z-index:30;cursor:grabbing;filter:brightness(1.05);
+    box-shadow:0 14px 30px rgba(0,0,0,.22),0 0 0 2px rgba(65,112,92,.28) !important;
+  }
 
   /* ====================== EDIT: your color groups ======================
      hue = which body of work · lightness (l1→l3) = how much it mattered.
@@ -183,19 +199,26 @@
     background:rgba(255,255,255,.14);color:#fff;font-size:21px;line-height:1;display:flex;align-items:center;justify-content:center;transition:background .15s ease;}
   .vmodal-x:hover{background:rgba(255,255,255,.26);}
 
-  /* refresh button — top-right; opens the agent panel. the page can't harvest
-     your accounts, so this hands you the prompt that makes an agent do it. */
-  .refresh{
-    position:fixed;top:16px;right:18px;z-index:30;
+  /* top-right control cluster — the reorder controls and the refresh button share one row */
+  .topctl{position:fixed;top:16px;right:18px;z-index:30;display:flex;gap:8px;align-items:center;}
+  .tbtn{
     display:inline-flex;align-items:center;gap:6px;
     padding:7px 12px;font-family:var(--sans);font-size:12.5px;font-weight:500;line-height:1;
     color:var(--ink-2);background:#fff;border:1px solid var(--frame);border-radius:8px;
-    cursor:pointer;letter-spacing:-.002em;
-    transition:border-color .15s ease,color .15s ease,box-shadow .15s ease;
+    cursor:pointer;letter-spacing:-.002em;white-space:nowrap;
+    transition:border-color .15s ease,color .15s ease,box-shadow .15s ease,transform .1s ease;
   }
-  .refresh:hover{color:var(--accent);border-color:var(--accent);box-shadow:0 1px 3px rgba(0,0,0,.05);}
-  .refresh svg{width:13px;height:13px;display:block;}
-  @media (max-width:760px){.refresh{top:12px;right:12px;padding:6px 10px;font-size:11.5px;}}
+  .tbtn:hover{color:var(--accent);border-color:var(--accent);box-shadow:0 1px 3px rgba(0,0,0,.05);}
+  .tbtn:active{transform:translateY(1px);}
+  .tbtn[hidden]{display:none !important;}          /* the class sets display, so hide the reset button explicitly */
+  .tbtn .tic{font-size:12px;line-height:1;color:var(--accent);transform:translateY(-.5px);}   /* the ✦ sparkle */
+  .tbtn.tbtn-reset{color:var(--muted);}
+  .tbtn svg{width:13px;height:13px;display:block;}
+  @media (max-width:760px){
+    .topctl{top:12px;right:12px;gap:6px;}
+    .tbtn{padding:6px 10px;font-size:11.5px;}
+    .tbtn.impact .tlabel{display:none;}            /* on narrow screens the impact button collapses to its icon */
+  }
 
   /* agent refresh panel */
   .amodal{position:fixed;inset:0;z-index:70;display:none;align-items:center;justify-content:center;
@@ -207,6 +230,10 @@
   .apanel .lead{margin:0 0 15px;font-size:13.5px;line-height:1.55;color:var(--ink-2);}
   .apanel code{font-family:var(--mono);font-size:11.5px;background:#f0f0ee;padding:1px 5px;border-radius:4px;}
   .apanel .note{margin:14px 0 0;font-size:12px;line-height:1.5;color:var(--muted);}
+  .astatus{margin:13px 0 0;font-size:12.5px;line-height:1.55;color:var(--ink-2);}
+  .astatus.ok{color:var(--accent);}
+  .astatus.err{color:#a8442f;}
+  .astatus a{color:inherit;}
   .aprompt{
     font-family:var(--mono);font-size:11.5px;line-height:1.5;color:var(--ink-2);
     background:#f6f6f4;border:1px solid #ececea;border-radius:9px;
@@ -249,7 +276,7 @@
     <div class="intro">
       <!-- EDIT: intro copy -->
       <p>This is my repository: a single place where my work lives. Every square is one real thing I did &mdash; hover to read it, click to open the actual PR, doc, or thread.</p>
-      <p style="color:var(--faint)">Color is the body of work; the deeper the square, the more it mattered. Replace the arrays in the script below with your own contributions.</p>
+      <p style="color:var(--faint)">Color is the body of work; the deeper the square, the more it mattered. Drag a square to reorder, or hit <b>Reorder by impact</b>. Replace the arrays in the script below with your own contributions.</p>
     </div>
   </div>
 </div>
@@ -260,11 +287,18 @@
 <!-- EDIT: page mark -->
 <div class="pagemark">&copy; 2026 Your Name &middot; a brag site</div>
 
-<!-- refresh: the page can't read your accounts, so this hands an agent the prompt that can -->
-<button type="button" id="refresh" class="refresh" aria-label="Refresh with an agent" title="Refresh with an agent">
-  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12a9 9 0 1 1-2.64-6.36"/><path d="M21 3v5h-5"/></svg>
-  Refresh
-</button>
+<!-- top-right controls: reorder the squares, then refresh via river -->
+<div class="topctl">
+  <button type="button" id="btn-impact" class="tbtn impact" title="Reorder the squares by impact — most important first">
+    <span class="tic" aria-hidden="true">&#10022;</span><span class="tlabel">Reorder by impact</span>
+  </button>
+  <button type="button" id="btn-reset" class="tbtn tbtn-reset" hidden title="Return to the default order">Reset</button>
+  <!-- refresh: the page can't read your accounts, so this pings river (or hands you the prompt) -->
+  <button type="button" id="refresh" class="tbtn" aria-label="Refresh with river" title="Refresh with river">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12a9 9 0 1 1-2.64-6.36"/><path d="M21 3v5h-5"/></svg>
+    Refresh
+  </button>
+</div>
 
 <div id="tip" role="tooltip" aria-hidden="true"><div class="tt"></div><div class="ts"></div><div class="td"></div><video class="tv" muted loop playsinline preload="none"></video><div class="tl"></div></div>
 
@@ -277,17 +311,24 @@
   <button type="button" class="vmodal-x" aria-label="Close video">&times;</button>
 </div>
 
-<!-- agent refresh panel: hands you a ready-to-paste prompt for an agent (e.g. Claude Code) -->
-<div id="amodal" class="amodal" aria-hidden="true" role="dialog" aria-modal="true" aria-label="Refresh with an agent">
+<!-- refresh panel: pings river to rebuild the site (on Quick), or hands you the prompt -->
+<div id="amodal" class="amodal" aria-hidden="true" role="dialog" aria-modal="true" aria-label="Refresh with river">
   <div class="apanel">
-    <h2>Refresh with an agent</h2>
-    <p class="lead">This page can&rsquo;t reach your Slack, Docs, Meet, or GitHub on its own &mdash; that needs an agent signed in to your accounts. Copy the prompt below into <b>Claude Code</b> (or your agent of choice). It reads your footprint across your tools and rewrites the squares in <code>index.html</code> for you. You review the diff, then commit.</p>
-    <div class="aprompt" id="aprompt"></div>
+    <h2>Refresh with river</h2>
+    <p class="lead">This kicks off a rebuild: it pings <b>river</b> in <code id="achan">#channel</code> and asks it to run the <code>update-brag-site</code> skill &mdash; harvest your real work and open a PR you review. The page can&rsquo;t read your accounts on its own; river, signed into your tools, does the harvesting.</p>
     <div class="arow">
-      <button type="button" class="abtn" id="acopy">Copy prompt</button>
+      <button type="button" class="abtn" id="ariver">Send to river</button>
       <button type="button" class="abtn secondary" id="aclose">Close</button>
     </div>
-    <p class="note">Full instructions live in <code>HARVEST.md</code>. Needs an agent with access to your accounts (e.g. Claude Code + the tool-gateway MCP). Keep it honest: every square should open something real.</p>
+    <p class="astatus" id="astatus" hidden></p>
+    <div id="afallback" hidden>
+      <p class="note" style="margin:16px 0 8px">No Quick? Copy this to river, or any agent signed into your accounts:</p>
+      <div class="aprompt" id="aprompt"></div>
+      <div class="arow">
+        <button type="button" class="abtn" id="acopy">Copy prompt</button>
+      </div>
+    </div>
+    <p class="note">river must be a skill-aware Slack agent invited to your channel. Full details in <code>HARVEST.md</code>. Keep it honest: every square should open something real.</p>
   </div>
   <button type="button" class="amodal-x" aria-label="Close">&times;</button>
 </div>
@@ -297,7 +338,7 @@
    EDIT: your contributions.
 
    Each square is ONE contribution — an object with these fields:
-     id    – unique string (any value; used internally)
+     id    – unique string (any value; used internally + as the reorder key)
      t     – title, shown bold on hover
      m     – meta line, e.g. "my-repo · Jun 12" or "#team-chan · review"
      proj  – color group: "projectA" | "projectB" | "projectC" | "misc"
@@ -402,13 +443,65 @@ const SQUARES = [
 /* contributions crown the dome, filled from the apex downward */
 const REAL = [...SQUARES];
 
+/* ---------------- shared order layer ----------------
+   The dome's order lives in localStorage, so a drag or a "reorder by impact"
+   click persists across reloads. (On a multi-page site you'd read the same key
+   from an aggregate page too; this template is one page, so it just lives here.) */
+const ORDER_KEY = 'bragsite:order';
+function loadSavedOrder(){
+  try { const v = JSON.parse(localStorage.getItem(ORDER_KEY) || 'null'); return Array.isArray(v) ? v : null; }
+  catch(_){ return null; }
+}
+function saveOrder(ids){ try { localStorage.setItem(ORDER_KEY, JSON.stringify(ids)); } catch(_){} }
+function clearOrder(){ try { localStorage.removeItem(ORDER_KEY); } catch(_){} }
+function hasCustomOrder(){ return !!loadSavedOrder(); }
+/* keep known ids in the given order, append any not mentioned (in default order), drop unknowns —
+   so a saved order stays correct even after you add, remove, or rename squares */
+function reconcile(ids){
+  const byId = new Map(SQUARES.map(c => [c.id, c]));
+  const seen = new Set();
+  const out  = [];
+  for (const id of (ids || [])){ const c = byId.get(id); if (c && !seen.has(id)){ out.push(c); seen.add(id); } }
+  for (const c of SQUARES){ if (!seen.has(c.id)){ out.push(c); seen.add(c.id); } }
+  return out;
+}
+function orderedSquares(){ const s = loadSavedOrder(); return s ? reconcile(s) : [...SQUARES]; }
+
+/* EDIT (optional): a baked "reorder by impact" ranking — square ids, most-important-first.
+   Leave it null and the button ranks automatically: the flagship first, then by heat,
+   keeping your category order as the tiebreak. When an agent refreshes this site it can
+   bake a curated array here, e.g. IMPACT_ORDER = ["flagship","ship1","built1", …]. */
+const IMPACT_ORDER = null;
+function impactOrder(){
+  if (Array.isArray(IMPACT_ORDER) && IMPACT_ORDER.length) return reconcile(IMPACT_ORDER).map(c => c.id);
+  const weight = c => c.flagship ? 100 : (c.heat || 1);           /* flagship crowns it, then heat */
+  return SQUARES
+    .map((c, i) => ({ c, i }))
+    .sort((a, b) => (weight(b.c) - weight(a.c)) || (a.i - b.i))    /* ties keep the default order */
+    .map(o => o.c.id);
+}
+
 const dome = document.getElementById('dome');
 const tip  = document.getElementById('tip');
 const RR   = 3;                                   /* ripple radius, in cells */
 const REDUCED = matchMedia('(prefers-reduced-motion:reduce)').matches;
-let built = false;
-let layout = null;                                /* {sq, step, startX, baseY} for cursor→cell mapping */
-const cellMap = new Map();                        /* "ci,ri" -> element */
+
+/* The dome is a static empty lattice with one movable button per contribution
+   floating on top, so a contribution can physically slide from cell to cell
+   (a drag, or the "reorder by impact" wave) while the lattice stays put. */
+let built    = false;
+let layout   = null;                              /* {sq, step, startX, baseY} — cursor→cell mapping */
+let cellList = [];                                /* every dome cell {ci,ri,x,y}, apex-first */
+const bgTiles = new Map();                        /* "ci,ri" -> empty background tile */
+const movers  = new Map();                        /* contribution id -> its <button> */
+const cellMap = new Map();                        /* "ci,ri" -> topmost element (what the ripple nudges) */
+let currentOrder = orderedSquares();              /* the effective order (saved order, else default) */
+
+let placeGen  = 0;                                /* guards FLIP-cleanup timeouts against newer placements */
+let busyUntil = 0;                                /* suppress the ripple while a reorder wave is in flight */
+let dragging  = false;
+let dragState = null;
+let lastDragEnd = 0;                              /* a real drag suppresses the click that follows pointerup */
 
 function metrics(){
   const cs  = getComputedStyle(document.documentElement);
@@ -458,6 +551,105 @@ function rippleFrom(ci, ri){
 }
 dome.addEventListener('mouseleave', clearRipple);
 
+/* one stable, movable button per real contribution (keyed by id) */
+function makeMover(c){
+  const b = document.createElement('button');
+  b.type = 'button';
+  const proj = c.flagship ? 'flagship' : (c.proj || 'misc');
+  const lvl  = c.flagship ? '' : (' l' + (c.heat || 1));
+  b.className = 'sq ' + proj + lvl + (c.video ? ' vid' : '');
+  b.setAttribute('aria-label', c.t);
+  b.__c = c;
+  b.addEventListener('mouseenter', e => { if (!dragging) showTip(e, c); });
+  b.addEventListener('mousemove',  e => { if (!dragging) moveTip(e); });
+  b.addEventListener('mouseleave', hideTip);
+  b.addEventListener('focus',      e => showTip(e, c));
+  b.addEventListener('blur',       hideTip);
+  b.addEventListener('click', e => {
+    if (performance.now() - lastDragEnd < 260){ e.preventDefault(); return; }  /* that was a drag, not a click */
+    if (c.video){ openVideo(c); return; }
+    const u = urlFor(c); if (u) window.open(u, '_blank', 'noopener');
+  });
+  b.addEventListener('pointerdown', e => startDrag(e, b, c));
+  return b;
+}
+
+/* rebuild the occupant map the ripple reads: empty tiles, with placed movers on top */
+function rebuildOccupants(skip){
+  cellMap.clear();
+  for (const [key, t] of bgTiles) cellMap.set(key, t);
+  for (const m of movers.values()){
+    if (m === skip || m.style.display === 'none' || !m.__cell) continue;
+    cellMap.set(m.__cell, m);
+  }
+}
+
+/* assign order[k] → cellList[k], then FLIP every moved square into its new cell.
+   opts: {animate, skip (a mover to leave where it is), dur, stagger} */
+function placeAll(order, opts){
+  opts = opts || {};
+  const animate = opts.animate && !REDUCED;
+  const skip    = opts.skip || null;
+  const dur     = opts.dur != null ? opts.dur : 0.34;
+  const stagger = opts.stagger || 0;
+  const N       = Math.min(order.length, cellList.length);
+
+  /* FIRST — record where each animating mover currently sits */
+  const firsts = animate ? new Map() : null;
+  if (animate){
+    for (const c of order){
+      const m = movers.get(c.id);
+      if (!m || m === skip || m.style.display === 'none') continue;
+      firsts.set(m, m.getBoundingClientRect());
+    }
+  }
+
+  /* LAST — give each square its new cell (apex-first); hide any past the last cell */
+  for (let k = 0; k < order.length; k++){
+    const m = movers.get(order[k].id);
+    if (!m) continue;
+    if (m === skip){ m.__k = k; continue; }         /* the dragged square is positioned by the drag itself */
+    if (k < N){
+      const cell = cellList[k];
+      m.style.display = '';
+      m.style.left = cell.x + 'px';
+      m.style.top  = cell.y + 'px';
+      m.__cell = cell.ci + ',' + cell.ri; m.__ci = cell.ci; m.__ri = cell.ri; m.__k = k;
+      if (!REDUCED) m.style.animationDelay = (-(cell.ci + cell.ri) * 0.16).toFixed(2) + 's';
+    } else {
+      m.style.display = 'none';                      /* more contributions than cells (only on tiny screens) */
+    }
+  }
+
+  rebuildOccupants(skip);
+  if (!animate) return;
+
+  /* INVERT then PLAY — spring each mover from its old spot to its new cell */
+  placeGen++;
+  const gen = placeGen;
+  for (const [m, first] of firsts){
+    const last = m.getBoundingClientRect();
+    m.__dx = first.left - last.left; m.__dy = first.top - last.top;
+    if (!m.__dx && !m.__dy) continue;
+    m.style.transition = 'none';
+    m.style.transform  = `translate(${m.__dx}px, ${m.__dy}px)`;
+  }
+  requestAnimationFrame(() => {
+    for (const [m] of firsts){
+      if (!m.__dx && !m.__dy) continue;
+      m.style.transition = `transform ${dur}s cubic-bezier(.34,1.56,.64,1)`;
+      m.style.transitionDelay = Math.min((m.__k || 0) * stagger, 460) + 'ms';
+      m.style.transform = '';                        /* → identity: springs into the cell set above */
+    }
+  });
+  const settle = dur * 1000 + Math.min(order.length * stagger, 460) + 80;
+  busyUntil = performance.now() + settle;
+  setTimeout(() => {
+    if (gen !== placeGen) return;                    /* a newer placement is running — leave it alone */
+    for (const [m] of firsts){ m.style.transition=''; m.style.transitionDelay=''; m.style.transform=''; }
+  }, settle);
+}
+
 /* lay the squares out to fill the upper half of an ellipse: its flat side spans the
    page's bottom edge (corner to corner) and its peak rises to just below the intro */
 function buildDome(){
@@ -486,70 +678,95 @@ function buildDome(){
       }
     }
   }
+  /* apex first: top row down, then left→right — real work crowns the dome */
+  cellList = grid.sort((a, b) => (b.ri - a.ri) || (a.ci - b.ci));
 
-  /* the real contributions fill the apex first (top row down, then left→right) */
-  const order = [...grid].sort((a, b) => (b.ri - a.ri) || (a.ci - b.ci));
-  const realByKey = new Map();
-  order.forEach((cell, k) => { if (k < REAL.length) realByKey.set(cell.ci + ',' + cell.ri, REAL[k]); });
-
-  clearRipple();
-  cellMap.clear();
-  dome.innerHTML = '';
   const animate = !built;
+  clearRipple();
+  cellMap.clear(); bgTiles.clear(); movers.clear();
+  dome.innerHTML = '';
 
-  for (const cell of grid){
+  /* 1 — the static empty lattice (one tile per cell, breathing on a diagonal wave) */
+  for (const cell of cellList){
     const key = cell.ci + ',' + cell.ri;
-    const c = realByKey.get(key);
-    const b = document.createElement('button');
-    b.type = 'button';
-    b.style.left = cell.x + 'px';
-    b.style.top  = cell.y + 'px';
-
-    if (c){
-      const proj = c.flagship ? 'flagship' : (c.proj || 'misc');
-      const lvl  = c.flagship ? '' : (' l' + (c.heat || 1));
-      b.className = 'sq ' + proj + lvl + (c.video ? ' vid' : '');
-      b.setAttribute('aria-label', c.t);
-      b.addEventListener('mouseenter', e => showTip(e, c));
-      b.addEventListener('mousemove',  e => moveTip(e));
-      b.addEventListener('mouseleave', hideTip);
-      b.addEventListener('focus',      e => showTip(e, c));
-      b.addEventListener('blur',       hideTip);
-      b.addEventListener('click',      () => { if (c.video){ openVideo(c); return; } const u = urlFor(c); if (u) window.open(u, '_blank', 'noopener'); });
-    } else {
-      b.className = 'sq empty';
-      b.tabIndex = -1;
-      b.setAttribute('aria-hidden', 'true');
-    }
-    cellMap.set(key, b);
-    dome.appendChild(b);
-
-    if (!REDUCED){
-      b.style.animationDelay = (-(cell.ci + cell.ri) * 0.16).toFixed(2) + 's';  /* diagonal breathing wave */
-      b.classList.add('live');
-    }
-    if (animate){
-      const d = Math.min(cell.ci * 9, 480);   /* left→right reveal sweep */
-      requestAnimationFrame(() => setTimeout(() => { b.style.transitionDelay = d+'ms'; b.classList.add('in'); }, 20));
-    } else {
-      b.classList.add('in');
-    }
+    const t = document.createElement('div');
+    t.className = 'sq empty';
+    t.style.left = cell.x + 'px';
+    t.style.top  = cell.y + 'px';
+    t.setAttribute('aria-hidden', 'true');
+    if (!REDUCED){ t.style.animationDelay = (-(cell.ci + cell.ri) * 0.16).toFixed(2) + 's'; t.classList.add('live'); }
+    bgTiles.set(key, t);
+    dome.appendChild(t);
   }
-  /* once the reveal sweep has played, drop the stagger delay so hover/ripple feel instant */
-  if (animate) setTimeout(() => cellMap.forEach(el => { el.style.transitionDelay = ''; }), 1200);
+
+  /* 2 — one mover per contribution; placeAll drops them into the apex-first cells */
+  for (const c of currentOrder){
+    const b = makeMover(c);
+    if (!REDUCED) b.classList.add('live');
+    movers.set(c.id, b);
+    dome.appendChild(b);
+  }
+  placeAll(currentOrder, {animate:false});
+
+  /* reveal: sweep both layers in left→right on first load; instant afterwards (resize) */
+  if (animate){
+    const reveal = (el, ci) => requestAnimationFrame(() => setTimeout(() => {
+      el.style.transitionDelay = Math.min(ci * 9, 480) + 'ms'; el.classList.add('in');
+    }, 20));
+    for (const cell of cellList){ const t = bgTiles.get(cell.ci + ',' + cell.ri); if (t) reveal(t, cell.ci); }
+    for (const m of movers.values()){ if (m.style.display !== 'none') reveal(m, m.__ci || 0); }
+    /* once the sweep has played, drop the stagger so hover/ripple feel instant */
+    setTimeout(() => { bgTiles.forEach(el => el.style.transitionDelay=''); movers.forEach(el => el.style.transitionDelay=''); }, 1200);
+  } else {
+    bgTiles.forEach(el => el.classList.add('in'));
+    movers.forEach(el => { if (el.style.display !== 'none') el.classList.add('in'); });
+  }
   built = true;
+  updateReset();
 }
+
+/* ---------------- reorder controls (top-right) ---------------- */
+const btnImpact = document.getElementById('btn-impact');
+const btnReset  = document.getElementById('btn-reset');
+function updateReset(){ if (btnReset) btnReset.hidden = !hasCustomOrder(); }
+
+btnImpact.addEventListener('click', () => {
+  if (dragging) return;
+  clearRipple();
+  currentOrder = reconcile(impactOrder());          /* the ranked order (baked, or auto-computed) */
+  placeAll(currentOrder, {animate:true, dur:0.5, stagger:12});   /* a pronounced apex-to-base wave */
+  saveOrder(currentOrder.map(c => c.id));
+  updateReset();
+});
+btnReset.addEventListener('click', () => {
+  if (dragging) return;
+  clearRipple();
+  clearOrder();
+  currentOrder = [...SQUARES];
+  placeAll(currentOrder, {animate:true, dur:0.42, stagger:7});
+  updateReset();
+});
+
 buildDome();
 
 let _rz;
 addEventListener('resize', () => { clearTimeout(_rz); _rz = setTimeout(buildDome, 160); });
+
+/* another tab reordered the dome → mirror it here live (localStorage storage event) */
+addEventListener('storage', e => {
+  if (e.key !== ORDER_KEY) return;
+  clearRipple();
+  currentOrder = orderedSquares();
+  placeAll(currentOrder, {animate:true, dur:0.4, stagger:6});
+  updateReset();
+});
 
 /* drive the ripple from the pointer's live position — not per-cell enter — so quick
    sweeps stay responsive; one update per animation frame, only when the cell changes */
 let _hoverKey = null, _moveQueued = false, _px = 0, _py = 0;
 function trackPointer(){
   _moveQueued = false;
-  if (!layout) return;
+  if (dragging || performance.now() < busyUntil || !layout) return;
   const {sq, step, startX, baseY} = layout;
   const ci = Math.round((_px - startX - sq / 2) / step);
   const ri = Math.round((baseY - sq / 2 - _py) / step);
@@ -564,6 +781,107 @@ addEventListener('pointermove', e => {
   _moveQueued = true;
   requestAnimationFrame(trackPointer);
 }, {passive:true});
+
+/* ---------------- drag to reorder ----------------
+   pointerdown arms a drag; it only *becomes* a drag past a ~4px threshold, so a plain
+   click still opens the PR/doc/video. While dragging, the carried square follows the
+   cursor and the others reflow (placeAll) to open its slot; pointerup snaps it home
+   and writes the new order to localStorage (so it persists across reloads). */
+function startDrag(e, el, c){
+  if (e.button != null && e.button > 0) return;    /* primary button / touch only */
+  const index = currentOrder.indexOf(c);
+  if (index < 0) return;
+  dragState = { el, c, index, pointerId: e.pointerId,
+                startX: e.clientX, startY: e.clientY, offX:0, offY:0, w:0, h:0, active:false };
+}
+function activateDrag(e){
+  const ds = dragState;
+  const r = ds.el.getBoundingClientRect();
+  ds.offX = e.clientX - r.left; ds.offY = e.clientY - r.top; ds.w = r.width; ds.h = r.height;
+  ds.active = true; dragging = true;
+  hideTip(); clearRipple();
+  ds.el.classList.remove('live');                  /* hold still while carried */
+  ds.el.classList.add('dragging');
+  try { ds.el.setPointerCapture(ds.pointerId); } catch(_){}
+  document.body.style.cursor = 'grabbing';
+  rebuildOccupants(ds.el);                          /* the ripple/occupancy ignores the carried square */
+}
+function dragMove(e){
+  const ds = dragState;
+  const left = e.clientX - ds.offX, top = e.clientY - ds.offY;
+  ds.el.style.left = left + 'px';
+  ds.el.style.top  = top + 'px';
+  /* target slot = cell nearest the carried square's centre, among the filled cells */
+  const scx = left + ds.w / 2, scy = top + ds.h / 2;
+  const N = Math.min(currentOrder.length, cellList.length);
+  let best = -1, bestD = Infinity;
+  for (let k = 0; k < N; k++){
+    const cell = cellList[k];
+    const mx = cell.x + ds.w / 2, my = cell.y + ds.h / 2;
+    const d = (mx - scx) * (mx - scx) + (my - scy) * (my - scy);
+    if (d < bestD){ bestD = d; best = k; }
+  }
+  if (best >= 0 && best !== ds.index){
+    currentOrder.splice(ds.index, 1);
+    currentOrder.splice(best, 0, ds.c);
+    ds.index = best;
+    placeAll(currentOrder, {animate:true, dur:0.28, skip:ds.el});   /* the others make room and snap */
+  }
+}
+function endDrag(e){
+  const ds = dragState;
+  if (!ds || (ds.pointerId != null && e && e.pointerId !== ds.pointerId)) return;
+  dragState = null;
+  if (!ds.active) return;                            /* never crossed the threshold — it was a click */
+
+  const el = ds.el;
+  try { el.releasePointerCapture(ds.pointerId); } catch(_){}
+  document.body.style.cursor = '';
+  const cell = cellList[Math.min(ds.index, cellList.length - 1)];
+
+  /* snap into the slot: a pure-translate FLIP from where it floats to the cell */
+  const first = el.getBoundingClientRect();
+  el.classList.remove('dragging');
+  el.style.left = cell.x + 'px';
+  el.style.top  = cell.y + 'px';
+  el.__cell = cell.ci + ',' + cell.ri; el.__ci = cell.ci; el.__ri = cell.ri;
+  if (!REDUCED) el.style.animationDelay = (-(cell.ci + cell.ri) * 0.16).toFixed(2) + 's';
+  const last = el.getBoundingClientRect();
+  const dx = first.left - last.left, dy = first.top - last.top;
+
+  const finish = () => { if (!REDUCED) el.classList.add('live'); };   /* resume breathing */
+  if (!REDUCED && (dx || dy)){
+    el.style.transition = 'none';
+    el.style.transform  = `translate(${dx}px, ${dy}px)`;
+    requestAnimationFrame(() => {
+      el.style.transition = 'transform .34s cubic-bezier(.34,1.56,.64,1)';
+      el.style.transform  = '';
+      const done = ev => {
+        if (ev.propertyName !== 'transform') return;
+        el.style.transition = ''; el.removeEventListener('transitionend', done); finish();
+      };
+      el.addEventListener('transitionend', done);
+    });
+  } else { el.style.transform = ''; finish(); }
+
+  rebuildOccupants(null);
+  saveOrder(currentOrder.map(c => c.id));           /* persist the new order */
+  updateReset();
+  dragging = false;
+  lastDragEnd = performance.now();
+}
+addEventListener('pointermove', e => {
+  if (!dragState || (dragState.pointerId != null && e.pointerId !== dragState.pointerId)) return;
+  if (!dragState.active){
+    const dx = e.clientX - dragState.startX, dy = e.clientY - dragState.startY;
+    if (dx * dx + dy * dy < 16) return;              /* ~4px threshold keeps plain clicks as clicks */
+    activateDrag(e);
+  }
+  e.preventDefault();
+  dragMove(e);
+}, {passive:false});
+addEventListener('pointerup', endDrag);
+addEventListener('pointercancel', endDrag);
 
 function showTip(e, c){
   tip.querySelector('.tt').textContent = c.t;
@@ -615,51 +933,156 @@ function closeVideo(){
 vmodal.addEventListener('click', e => { if (e.target === vmodal || e.target.classList.contains('vmodal-x')) closeVideo(); });
 addEventListener('keydown', e => { if (e.key === 'Escape' && vmodal.classList.contains('show')) closeVideo(); });
 
-/* ---------------- refresh: hand an agent the prompt that rebuilds this site ----------------
-   A browser page can't read your Slack / Docs / Meet / GitHub (no access to your accounts,
-   and it shouldn't hold your keys). An agent signed into those tools can. This button just
-   copies the instructions; the agent does the harvesting and rewrites the arrays above. */
-const HARVEST_PROMPT = `You are updating my "brag site" — a single index.html where every square is ONE real contribution of mine, sourced only from things I actually did. Harvest my real work across every tool you can reach and rewrite the data arrays in index.html.
+/* ---------------- refresh: ping river to rebuild this site ----------------
+   A browser page can't read your Slack / Docs / Meet / GitHub (no access to your
+   accounts, and it shouldn't hold your keys). river, a skill-aware Slack agent
+   signed into those tools, can. On Quick this button posts to Slack as you (via
+   per-user OAuth, no secret in this file), @-mentioning river and asking it to run
+   the published `update-brag-site` skill and open a PR. Opened as a plain file, it
+   falls back to handing you the prompt to paste into river yourself. */
 
-1. Figure out who I am. Use the tools you have (Slack: who am I; GitHub: the authenticated user; your wiki/HR: current user) to confirm my name, handles, team, and manager/mentor. Do not guess — confirm from the tools.
+// EDIT: where "Refresh" sends its request. Set `repo` to YOUR fork — that's where river
+// opens the PR. Friendly names (channel/river) are resolved to Slack IDs at click-time.
+const REFRESH = {
+  channel: "#brag-site-refresh",        // Slack channel to post into
+  river:   "@river",                     // the agent to @-mention
+  repo:    "your-org/your-brag-site",    // ← YOUR fork; river opens the PR here
+  skill:   "update-brag-site",           // published skill river runs
+};
 
-2. Harvest my contributions from EVERY source you can reach, over my current role/term:
-   - GitHub: PRs I authored (merged and open) and reviews I gave, across every org/repo I work in.
-   - Slack: threads I started or meaningfully drove — decisions, proposals, debugging, help I gave.
-   - Google Docs: design docs, proposals, writeups I authored or co-authored.
-   - Meetings (Fellow / Meet / calendar notes): 1:1s, pairings, design reviews worth remembering — who I worked with and on what.
-   - Your wiki (e.g. Vault): posts I wrote, projects I championed or contributed to.
-   - Anything else genuinely mine.
+// The message river receives. `mention` is a real Slack ping (<@ID>) on Quick, or
+// the plain handle in the copy-paste fallback.
+function buildPrompt(mention){
+  return `${mention} please refresh my brag site 🌱
 
-3. For each real item make one square object: {id, t, m, proj, heat, desc, url}
-   - id   : short unique string
-   - t    : title
-   - m    : meta line, e.g. "repo · Jun 12" or "#channel · review"
-   - proj : group my work into 3–4 bodies of work → projectA / projectB / projectC, with misc for one-offs. Rename the CSS color-group comments to match.
-   - heat : 1, 2, or 3 — how much it mattered (3 = headline work).
-   - desc : one or two honest sentences on what it was and why it mattered.
-   - url  : a link that opens the REAL thing (PR, doc, thread). Every square must open something real.
-   Pick my single biggest thing and make it the FLAGSHIP object.
+Use the \`${REFRESH.skill}\` skill (\`skills get ${REFRESH.skill}\`) to harvest my real work and rewrite the squares in index.html, then open a PR against ${REFRESH.repo} (github.com/${REFRESH.repo}).
 
-Rules:
-- Nothing invented. If you can't link it, don't add it. Verify authorship (a PR I reviewed is a review, not something I shipped).
-- Only include what I'd be comfortable sharing on an internally-reachable page.
-- Leave the whole engine below the data untouched. Only replace the contents of SHIPPED / BUILT / DOCS / FLAGSHIP / DISCUSSIONS / MEETINGS / EXPERIMENTS / REVIEWS, and the identity block (name, role, links, page mark) at the top.
+Ground rule: nothing invented — every square must open something real (a PR, doc, or thread). Flag anything you're unsure about instead of guessing.`;
+}
 
-When done: sanity-check the file (the script must parse; no duplicate ids), tell me how many squares you added and from which sources, flag anything you were unsure about instead of guessing, and show me the diff before I commit.`;
+const amodal    = document.getElementById('amodal');
+const ariver    = document.getElementById('ariver');
+const afallback = document.getElementById('afallback');
+const astatus   = document.getElementById('astatus');
+const onQuick   = () => !!(window.quick && quick.auth && quick.auth.slack && quick.http);
 
-const amodal = document.getElementById('amodal');
-document.getElementById('aprompt').textContent = HARVEST_PROMPT;
-function openRefresh(){ hideTip(); amodal.classList.add('show'); amodal.setAttribute('aria-hidden','false'); }
+document.getElementById('achan').textContent = REFRESH.channel;
+document.getElementById('aprompt').textContent = buildPrompt(REFRESH.river);
+
+function setStatus(msg, kind, link){
+  astatus.hidden = !msg;
+  astatus.className = 'astatus' + (kind ? ' ' + kind : '');
+  astatus.textContent = msg || '';
+  if (msg && link){
+    const a = document.createElement('a');
+    a.href = link; a.target = '_blank'; a.rel = 'noopener';
+    a.textContent = ' Open Slack ↗';
+    astatus.appendChild(a);
+  }
+}
+
+function openRefresh(){
+  hideTip();
+  setStatus('', '');
+  ariver.disabled = false; ariver.textContent = 'Send to river';
+  if (onQuick()){
+    ariver.hidden = false; afallback.hidden = true;
+  } else {
+    ariver.hidden = true; afallback.hidden = false;
+    setStatus('Not running on Quick, so the page can’t post to Slack itself — copy the prompt below to river instead.', '');
+  }
+  amodal.classList.add('show'); amodal.setAttribute('aria-hidden','false');
+}
 function closeRefresh(){ amodal.classList.remove('show'); amodal.setAttribute('aria-hidden','true'); }
+
 document.getElementById('refresh').addEventListener('click', openRefresh);
 document.getElementById('aclose').addEventListener('click', closeRefresh);
 amodal.addEventListener('click', e => { if (e.target === amodal || e.target.classList.contains('amodal-x')) closeRefresh(); });
 addEventListener('keydown', e => { if (e.key === 'Escape' && amodal.classList.contains('show')) closeRefresh(); });
+
+/* --- Slack (Quick): resolve friendly #channel / @river to IDs, then post --- */
+async function slackGet(url, auth){
+  const r = await quick.http.get(url, { headers: auth });
+  const d = await r.json();
+  if (!d.ok) throw new Error(d.error || 'slack_error');
+  return d;
+}
+function cacheGet(k){ try { return JSON.parse(localStorage.getItem(k) || 'null'); } catch(_){ return null; } }
+function cacheSet(k, v){ try { localStorage.setItem(k, JSON.stringify(v)); } catch(_){} }
+
+async function resolveChannel(name, auth){
+  if (/^[CG][A-Z0-9]{6,}$/.test(name)) return name;
+  const key = 'bragsite:chan:' + name, hit = cacheGet(key);
+  if (hit) return hit;
+  const want = name.replace(/^#/, '');
+  let cursor = '';
+  do {
+    const d = await slackGet('https://slack.com/api/conversations.list?types=public_channel,private_channel&limit=1000' + (cursor ? '&cursor=' + encodeURIComponent(cursor) : ''), auth);
+    const m = (d.channels || []).find(c => c.name === want);
+    if (m){ cacheSet(key, m.id); return m.id; }
+    cursor = d.response_metadata && d.response_metadata.next_cursor;
+  } while (cursor);
+  throw new Error('channel ' + name + ' not found');
+}
+
+async function resolveUser(handle, auth){
+  if (/^[UWB][A-Z0-9]{6,}$/.test(handle)) return handle;
+  const key = 'bragsite:user:' + handle, hit = cacheGet(key);
+  if (hit) return hit;
+  const want = handle.replace(/^@/, '').toLowerCase();
+  let cursor = '';
+  do {
+    const d = await slackGet('https://slack.com/api/users.list?limit=1000' + (cursor ? '&cursor=' + encodeURIComponent(cursor) : ''), auth);
+    const m = (d.members || []).find(u => !u.deleted && (
+      u.name === want ||
+      (u.profile && (u.profile.display_name || '').toLowerCase() === want) ||
+      (u.profile && (u.profile.real_name || '').toLowerCase() === want)
+    ));
+    if (m){ cacheSet(key, m.id); return m.id; }
+    cursor = d.response_metadata && d.response_metadata.next_cursor;
+  } while (cursor);
+  throw new Error('user ' + handle + ' not found');
+}
+
+async function sendToRiver(){
+  const token = await quick.auth.slack.getToken(["chat:write","channels:read","groups:read","users:read"]);
+  const auth = { Authorization: 'Bearer ' + token.access_token };
+  const [channelId, riverId] = await Promise.all([
+    resolveChannel(REFRESH.channel, auth),
+    resolveUser(REFRESH.river, auth),
+  ]);
+  const res = await quick.http.post('https://slack.com/api/chat.postMessage', {
+    headers: { ...auth, 'Content-Type': 'application/json' },
+    body: JSON.stringify({ channel: channelId, text: buildPrompt('<@' + riverId + '>'), unfurl_links: false }),
+  });
+  const data = await res.json();
+  if (!data.ok) throw new Error(data.error);
+  return { channel: data.channel, ts: data.ts, team: token.team_id };
+}
+
+ariver.addEventListener('click', async () => {
+  ariver.disabled = true; ariver.textContent = 'Sending…';
+  setStatus('', '');
+  try {
+    const r = await sendToRiver();
+    const link = (r.team && r.channel) ? 'https://app.slack.com/client/' + r.team + '/' + r.channel : null;
+    setStatus('Sent to ' + REFRESH.channel + ' — river is on it. Watch the thread for its PR.', 'ok', link);
+    ariver.textContent = 'Sent ✓';
+  } catch(err){
+    const e = String((err && err.message) || err);
+    const hint = /not_in_channel|channel_not_found/.test(e)
+      ? ' Make sure river and you are in ' + REFRESH.channel + ' and the name is right.'
+      : '';
+    setStatus('Couldn’t send (' + e + ').' + hint + ' Use the prompt below instead.', 'err');
+    afallback.hidden = false;
+    ariver.disabled = false; ariver.textContent = 'Send to river';
+  }
+});
+
 document.getElementById('acopy').addEventListener('click', async e => {
   const btn = e.currentTarget;
   let ok = false;
-  try { await navigator.clipboard.writeText(HARVEST_PROMPT); ok = true; }
+  try { await navigator.clipboard.writeText(document.getElementById('aprompt').textContent); ok = true; }
   catch(_){
     try {
       const r = document.createRange(); r.selectNodeContents(document.getElementById('aprompt'));
