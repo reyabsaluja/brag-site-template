@@ -87,6 +87,32 @@ actually renders.
 Set `video: "assets/your-demo.mp4"` on a square and it becomes playable: hover
 previews it inline, click opens it full screen. Drop the file in `assets/`.
 
+## Reordering
+
+The squares aren't fixed in place. Two ways to reorder them, both live-animated:
+
+- **Drag** any square — the rest slide out of the way and it snaps into its new slot.
+- **✦ Reorder by impact** (top-right) flies every square into an importance ranking:
+  the flagship first, then by `heat`. Hit **Reset** to return to the default order.
+
+Your chosen order is remembered locally (in the browser), so it survives a reload. A
+plain click still opens the PR / doc / video — a drag only kicks in past a few pixels.
+
+By default the impact button ranks automatically from your data. To hand-pick the
+order instead, set the `IMPACT_ORDER` array (marked `EDIT:` in the script) to your
+square `id`s, most-important-first — or let river bake one when it refreshes the site.
+
+## Removing (hiding) a square
+
+Hover a square and a small **×** appears in its corner — click it to drop that
+contribution from the dome. This is a **reversible hide**, not a delete: the square
+is only curated out of view, remembered locally in the browser, and nothing in your
+data is changed. A **↩ Restore** button appears top-left of the controls whenever
+anything is hidden; click it to bring every hidden square back to exactly where it
+sat. It's for tailoring the view (a cleaner cut for a specific audience), not for
+editing the record — to remove a contribution for good, delete its object from the
+data array.
+
 ## Deploying
 
 It is a static file, so any static host works: GitHub Pages, Netlify, an S3

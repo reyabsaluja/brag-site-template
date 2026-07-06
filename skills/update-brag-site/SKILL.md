@@ -65,7 +65,20 @@ Each square is one object. The data model (see the repo's `README.md` for the ca
 - **Leave the engine untouched.** Only replace the *contents* of the data arrays
   (`SHIPPED` / `BUILT` / `DOCS` / `FLAGSHIP` / `DISCUSSIONS` / `MEETINGS` / `EXPERIMENTS` /
   `REVIEWS`) and the identity block at the top (name, role, link chips, page mark). Do not
-  touch the layout, hover cards, ripple, or video-modal code below the data.
+  touch the layout, hover cards, ripple, drag, remove/restore, or video-modal code below the
+  data.
+- **Removing is a viewer control, not an edit you make.** The page's corner **×** hides a
+  square (a reversible, browser-remembered hide via the `bragsite:hidden` localStorage key)
+  and the **Restore** button brings hidden squares back — that's for the *owner* to tailor
+  their view. When you refresh the site you add/replace/drop *square objects* in the data
+  arrays; you don't touch the hide layer. To retire a contribution for good, delete its
+  object from the array (not by pre-hiding it).
+- **Optionally, bake an impact ranking.** The page has a "Reorder by impact" button. You
+  *may* set the `IMPACT_ORDER` array (a data-level const marked `EDIT:`, just below the
+  squares) to a curated list of square `id`s, most-important-first — headline work at the
+  front — so that button reflects your judgment. It's still just data, so this doesn't
+  break the "leave the engine untouched" rule. Leave it `null` to keep the automatic
+  flagship-then-`heat` default. Every `id` you list must exist and be spelled exactly.
 
 ### 5. Sanity-check the file
 - The `<script>` must still parse — no syntax errors.

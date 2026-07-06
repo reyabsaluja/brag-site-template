@@ -126,6 +126,24 @@
     z-index:30;cursor:grabbing;filter:brightness(1.05);
     box-shadow:0 14px 30px rgba(0,0,0,.22),0 0 0 2px rgba(65,112,92,.28) !important;
   }
+  /* the little × that removes (hides) a square — appears on hover/focus of the tile */
+  .sq-x{
+    position:absolute;top:-7px;right:-7px;width:15px;height:15px;display:none;
+    align-items:center;justify-content:center;border-radius:50%;
+    background:var(--bg);color:var(--muted);border:1px solid var(--frame);
+    font-size:12px;line-height:1;font-family:var(--sans);cursor:pointer;
+    box-shadow:0 1px 3px rgba(0,0,0,.18);z-index:4;padding-bottom:1px;
+    transition:color .12s ease,border-color .12s ease,background .12s ease;
+  }
+  .sq:hover .sq-x,.sq:focus-within .sq-x{display:flex;}
+  .sq-x:hover{color:#b23c3c;border-color:#b23c3c;background:#fff;}
+  .sq-x:focus-visible{display:flex;outline:none;color:#b23c3c;border-color:#b23c3c;}
+  .sq.dragging .sq-x,.sq.removing .sq-x{display:none !important;}
+  /* a square shrinking away as it's hidden */
+  .sq.removing{
+    opacity:0 !important;transform:scale(.2) !important;pointer-events:none;z-index:25;
+    transition:transform .28s cubic-bezier(.4,0,.6,1),opacity .26s ease !important;
+  }
 
   /* ====================== EDIT: your color groups ======================
      hue = which body of work · lightness (l1→l3) = how much it mattered.
@@ -289,6 +307,9 @@
 
 <!-- top-right controls: reorder the squares, then refresh via river -->
 <div class="topctl">
+  <button type="button" id="btn-restore" class="tbtn tbtn-reset" hidden title="Restore the contributions you've hidden">
+    <span class="tic" aria-hidden="true">&#8617;</span><span class="tlabel">Restore</span>
+  </button>
   <button type="button" id="btn-impact" class="tbtn impact" title="Reorder the squares by impact — most important first">
     <span class="tic" aria-hidden="true">&#10022;</span><span class="tlabel">Reorder by impact</span>
   </button>
@@ -467,6 +488,21 @@ function reconcile(ids){
 }
 function orderedSquares(){ const s = loadSavedOrder(); return s ? reconcile(s) : [...SQUARES]; }
 
+/* ---------------- hidden layer ----------------
+   "Remove" a square = hide it, remembered in localStorage, parallel to the order layer.
+   Nothing on the site is altered or deleted — the tile is just curated out of view and
+   is fully restorable. The order layer keeps a hidden square's rank, so restoring it
+   drops it back where it was. */
+const HIDDEN_KEY = 'bragsite:hidden';
+function loadHidden(){ try { const s = JSON.parse(localStorage.getItem(HIDDEN_KEY)); return Array.isArray(s) ? s.filter(id => typeof id === 'string') : []; } catch(_){ return []; } }
+function saveHidden(ids){ try { localStorage.setItem(HIDDEN_KEY, JSON.stringify(ids)); } catch(_){} }
+function isHidden(id){ return loadHidden().indexOf(id) !== -1; }
+function hideSquare(id){ const h = loadHidden(); if (h.indexOf(id) === -1){ h.push(id); saveHidden(h); } }
+function restoreSquare(id){ saveHidden(loadHidden().filter(x => x !== id)); }
+function restoreAllHidden(){ try { localStorage.removeItem(HIDDEN_KEY); } catch(_){} }
+function hiddenCount(){ const known = new Set(SQUARES.map(c => c.id)); return loadHidden().filter(id => known.has(id)).length; }
+function visibleSquares(){ return orderedSquares().filter(c => !isHidden(c.id)); }
+
 /* EDIT (optional): a baked "reorder by impact" ranking — square ids, most-important-first.
    Leave it null and the button ranks automatically: the flagship first, then by heat,
    keeping your category order as the tiebreak. When an agent refreshes this site it can
@@ -495,7 +531,7 @@ let cellList = [];                                /* every dome cell {ci,ri,x,y}
 const bgTiles = new Map();                        /* "ci,ri" -> empty background tile */
 const movers  = new Map();                        /* contribution id -> its <button> */
 const cellMap = new Map();                        /* "ci,ri" -> topmost element (what the ripple nudges) */
-let currentOrder = orderedSquares();              /* the effective order (saved order, else default) */
+let currentOrder = visibleSquares();              /* the effective order (saved order, minus hidden) */
 
 let placeGen  = 0;                                /* guards FLIP-cleanup timeouts against newer placements */
 let busyUntil = 0;                                /* suppress the ripple while a reorder wave is in flight */
@@ -571,6 +607,22 @@ function makeMover(c){
     const u = urlFor(c); if (u) window.open(u, '_blank', 'noopener');
   });
   b.addEventListener('pointerdown', e => startDrag(e, b, c));
+
+  /* the little × that hides (removes) this contribution — restorable, never deletes data */
+  const x = document.createElement('span');
+  x.className = 'sq-x';
+  x.textContent = '×';
+  x.title = 'Remove from the dome (restorable)';
+  x.setAttribute('role', 'button');
+  x.setAttribute('tabindex', '0');
+  x.setAttribute('aria-label', 'Remove ' + c.t);
+  const doHide = ev => { ev.preventDefault(); ev.stopPropagation(); hideCurrent(c); };
+  x.addEventListener('pointerdown', ev => ev.stopPropagation());   /* don't start a drag */
+  x.addEventListener('mousedown',  ev => ev.stopPropagation());
+  x.addEventListener('click', doHide);
+  x.addEventListener('keydown', ev => { if (ev.key === 'Enter' || ev.key === ' ') doHide(ev); });
+  b.appendChild(x);
+
   return b;
 }
 
@@ -652,7 +704,7 @@ function placeAll(order, opts){
 
 /* lay the squares out to fill the upper half of an ellipse: its flat side spans the
    page's bottom edge (corner to corner) and its peak rises to just below the intro */
-function buildDome(){
+function buildDome(forceReveal){
   const {sq, step} = metrics();
   const W = innerWidth, H = innerHeight;
   const cx = W / 2;
@@ -681,7 +733,7 @@ function buildDome(){
   /* apex first: top row down, then left→right — real work crowns the dome */
   cellList = grid.sort((a, b) => (b.ri - a.ri) || (a.ci - b.ci));
 
-  const animate = !built;
+  const animate = forceReveal || !built;
   clearRipple();
   cellMap.clear(); bgTiles.clear(); movers.clear();
   dome.innerHTML = '';
@@ -723,6 +775,7 @@ function buildDome(){
   }
   built = true;
   updateReset();
+  updateHidden();
 }
 
 /* ---------------- reorder controls (top-right) ---------------- */
@@ -730,35 +783,71 @@ const btnImpact = document.getElementById('btn-impact');
 const btnReset  = document.getElementById('btn-reset');
 function updateReset(){ if (btnReset) btnReset.hidden = !hasCustomOrder(); }
 
+/* ---------------- remove / restore controls ---------------- */
+const btnRestore = document.getElementById('btn-restore');
+function updateHidden(){
+  if (!btnRestore) return;
+  const n = hiddenCount();
+  btnRestore.hidden = n === 0;
+  const lbl = btnRestore.querySelector('.tlabel');
+  if (lbl && n > 0) lbl.textContent = 'Restore ' + n + ' hidden';
+}
+/* hide one square: shrink it away, drop it from the working order, reflow the rest */
+function hideCurrent(c){
+  if (dragging) return;
+  hideTip(); clearRipple();
+  hideSquare(c.id);
+  const i = currentOrder.indexOf(c);
+  if (i !== -1) currentOrder.splice(i, 1);
+  const m = movers.get(c.id);
+  movers.delete(c.id);
+  if (m){
+    m.classList.remove('live');
+    if (REDUCED){ m.remove(); }
+    else { m.classList.add('removing'); setTimeout(() => m.remove(), 320); }
+  }
+  placeAll(currentOrder, {animate:true, dur:0.34, stagger:4});
+  updateReset(); updateHidden();
+}
+/* restore every hidden square, back in their remembered slots */
+function restoreAll(){
+  if (dragging) return;
+  hideTip(); clearRipple();
+  restoreAllHidden();
+  currentOrder = visibleSquares();
+  buildDome(true);
+}
+
 btnImpact.addEventListener('click', () => {
   if (dragging) return;
   clearRipple();
-  currentOrder = reconcile(impactOrder());          /* the ranked order (baked, or auto-computed) */
+  const ranked = reconcile(impactOrder());          /* the ranked order (baked, or auto-computed) */
+  saveOrder(ranked.map(c => c.id));                 /* save the FULL ranking so hidden squares keep their slot */
+  currentOrder = ranked.filter(c => !isHidden(c.id));
   placeAll(currentOrder, {animate:true, dur:0.5, stagger:12});   /* a pronounced apex-to-base wave */
-  saveOrder(currentOrder.map(c => c.id));
   updateReset();
 });
 btnReset.addEventListener('click', () => {
   if (dragging) return;
   clearRipple();
   clearOrder();
-  currentOrder = [...SQUARES];
+  currentOrder = visibleSquares();
   placeAll(currentOrder, {animate:true, dur:0.42, stagger:7});
   updateReset();
 });
+if (btnRestore) btnRestore.addEventListener('click', restoreAll);
 
 buildDome();
 
 let _rz;
 addEventListener('resize', () => { clearTimeout(_rz); _rz = setTimeout(buildDome, 160); });
 
-/* another tab reordered the dome → mirror it here live (localStorage storage event) */
+/* another tab reordered or hid a square → mirror it here live (localStorage storage event) */
 addEventListener('storage', e => {
-  if (e.key !== ORDER_KEY) return;
+  if (e.key !== ORDER_KEY && e.key !== HIDDEN_KEY) return;
   clearRipple();
-  currentOrder = orderedSquares();
-  placeAll(currentOrder, {animate:true, dur:0.4, stagger:6});
-  updateReset();
+  currentOrder = visibleSquares();
+  buildDome(true);
 });
 
 /* drive the ripple from the pointer's live position — not per-cell enter — so quick
@@ -899,10 +988,10 @@ function showTip(e, c){
   if (c.video){ tl.textContent = 'Click to watch ↗'; tl.style.display = ''; }
   else if (u){ tl.textContent = (c.pr ? 'Click to open PR #' + c.pr : 'Click to open') + ' ↗'; tl.style.display = ''; }
   else { tl.style.display = 'none'; }
-  place(e.target.getBoundingClientRect());
+  place((e.currentTarget || e.target).getBoundingClientRect());
   tip.classList.add('show');
 }
-function moveTip(e){ place(e.target.getBoundingClientRect()); }
+function moveTip(e){ place((e.currentTarget || e.target).getBoundingClientRect()); }
 function place(r){
   tip.style.left='0'; tip.style.top='0';
   const w=tip.offsetWidth, h=tip.offsetHeight;
